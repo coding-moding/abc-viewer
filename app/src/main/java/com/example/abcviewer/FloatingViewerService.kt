@@ -17,9 +17,8 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.WebView
 import android.widget.FrameLayout
-import kotlin.math.hypot
+import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.min
 
 class FloatingViewerService : Service() {
   private lateinit var windowManager: WindowManager
@@ -54,7 +53,6 @@ class FloatingViewerService : Service() {
     container = FloatingTouchContainer(this)
     updateContainerBorder()
 
-    // In floating mode: 1-pointer moves WebView content; 2-pointer pinch zooms/moves window
     webView = WebViewFactory.create(
       context = this,
       enableBuiltInZoom = false,
@@ -125,12 +123,14 @@ class FloatingViewerService : Service() {
   }
 
   /**
-   * Intercepts 2-pointer pinch/drag gestures to resize and move the floating window,
-   * while letting 1-pointer events pass directly into WebView for content scrolling/panning.
+   * Intercepts 2-pointer pinch/drag gestures to independently scale width & height
+   * (changing aspect ratio) and move the floating window, while letting 1-pointer
+   * events pass directly into WebView for content scrolling/panning.
    */
   inner class FloatingTouchContainer(context: Context) : FrameLayout(context) {
     private var isPinchingWindow = false
-    private var initialSpan = 1f
+    private var initialSpanX = 1f
+    private var initialSpanY = 1f
     private var initialWidth = 0
     private var initialHeight = 0
     private var initialWinX = 0
@@ -155,19 +155,24 @@ class FloatingViewerService : Service() {
     override fun onTouchEvent(event: MotionEvent): Boolean {
       if (event.pointerCount >= 2 && isPinchingWindow) {
         if (event.actionMasked == MotionEvent.ACTION_MOVE) {
-          val span = computeSpan(event)
+          val metrics = resources.displayMetrics
+          val minSpan = 48f * metrics.density
+
+          val spanX = max(minSpan, computeSpanX(event))
+          val spanY = max(minSpan, computeSpanY(event))
           val focusRawX = computeRawFocusX(event)
           val focusRawY = computeRawFocusY(event)
 
-          val scale = (span / initialSpan).coerceIn(0.4f, 3.0f)
-          val metrics = resources.displayMetrics
+          val scaleX = (spanX / initialSpanX).coerceIn(0.3f, 3.5f)
+          val scaleY = (spanY / initialSpanY).coerceIn(0.3f, 3.5f)
+
           val minW = (140 * metrics.density).toInt()
-          val minH = (100 * metrics.density).toInt()
+          val minH = (90 * metrics.density).toInt()
           val maxW = (metrics.widthPixels * 1.5f).toInt()
           val maxH = (metrics.heightPixels * 1.5f).toInt()
 
-          val newW = (initialWidth * scale).toInt().coerceIn(minW, maxW)
-          val newH = (initialHeight * scale).toInt().coerceIn(minH, maxH)
+          val newW = (initialWidth * scaleX).toInt().coerceIn(minW, maxW)
+          val newH = (initialHeight * scaleY).toInt().coerceIn(minH, maxH)
 
           val dx = (focusRawX - initialFocusRawX).toInt()
           val dy = (focusRawY - initialFocusRawY).toInt()
@@ -189,7 +194,9 @@ class FloatingViewerService : Service() {
     }
 
     private fun beginWindowTransform(ev: MotionEvent) {
-      initialSpan = max(1f, computeSpan(ev))
+      val minSpan = 48f * resources.displayMetrics.density
+      initialSpanX = max(minSpan, computeSpanX(ev))
+      initialSpanY = max(minSpan, computeSpanY(ev))
       initialWidth = params.width
       initialHeight = params.height
       initialWinX = params.x
@@ -198,11 +205,9 @@ class FloatingViewerService : Service() {
       initialFocusRawY = computeRawFocusY(ev)
     }
 
-    private fun computeSpan(ev: MotionEvent): Float {
-      val dx = ev.getX(0) - ev.getX(1)
-      val dy = ev.getY(0) - ev.getY(1)
-      return hypot(dx, dy)
-    }
+    private fun computeSpanX(ev: MotionEvent): Float = abs(ev.getX(0) - ev.getX(1))
+
+    private fun computeSpanY(ev: MotionEvent): Float = abs(ev.getY(0) - ev.getY(1))
 
     private fun computeRawFocusX(ev: MotionEvent): Float {
       val offsetX = ev.rawX - ev.x
