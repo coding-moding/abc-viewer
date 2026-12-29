@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #ffffff;
+    --fg: #111111;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121212;
+      --fg: #eeeeee;
+    }
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    background-color: var(--bg);
+    color: var(--fg);
+  }
+  /* Centers content when smaller than viewport, expands cleanly when larger */
+  #viewport {
+    min-width: 100vw;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+  }
+  #paper {
+    display: inline-block;
+  }
+  #paper svg path,
+  #paper svg text,
+  #paper svg line,
+  #paper svg rect[fill="#000000"],
+  #paper svg rect[fill="black"] {
+    fill: var(--fg) !important;
+  }
+  #paper svg [stroke="#000000"],
+  #paper svg [stroke="black"] {
+    stroke: var(--fg) !important;
+  }
+</style>
+<script src="abcjs-basic-min.js"></script>
+</head>
+<body>
+  <div id="viewport">
+    <div id="paper"></div>
+  </div>
+<script>
+  const defaultAbc = `X:1
+T:Double-Tap to Toggle Floating Window
+C:Traditional
+M:4/4
+L:1/8
+K:C
+"C"C2 E2 G2 c2 | "F"A2 c2 "G"B2 d2 | "C"c2 G2 "Am"E2 C2 | "G7"D4 "C"C4 |]`;
+
+  function renderAbc(abcText) {
+    const content = (abcText && abcText.trim().length > 0) ? abcText : defaultAbc;
+    ABCJS.renderAbc("paper", content, {
+      add_classes: true,
+      responsive: undefined
+    });
+  }
+
+  window.renderAbc = renderAbc;
+  renderAbc(defaultAbc);
+</script>
+</body>
+</html>
